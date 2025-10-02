@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <title>Tempo sem ver ❤️</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+    h1 { font-size: 24px; }
+    #timer { font-size: 32px; margin: 20px 0; }
+    #history { margin-top: 30px; text-align: left; display: inline-block; }
+    button { padding: 10px 20px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>⏳ Tempo desde o último encontro</h1>
+  <div id="timer">Carregando...</div>
+  <button id="resetBtn">Nós nos vimos agora</button>
+
+  <h2>Histórico 💌</h2>
+  <ul id="history"></ul>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+// === CONFIG FIREBASE (pega no console Firebase) ===
+const firebaseConfig = {
+  apiKey: "SUA_API_KEY",
+  authDomain: "seu-projeto.firebaseapp.com",
+  databaseURL: "https://seu-projeto-default-rtdb.firebaseio.com",
+  projectId: "seu-projeto",
+  storageBucket: "seu-projeto.appspot.com",
+  messagingSenderId: "123456",
+  appId: "1:abc123"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// === PEGAR SALA PELO URL (ex: site.com/#joao-maria) ===
+let sala = location.hash.replace("#", "") || "teste";
+const salaRef = db.ref("salas/" + sala);
+
+// === ELEMENTOS ===
+const timerEl = document.getElementById("timer");
+const btn = document.getElementById("resetBtn");
+const historyEl = document.getElementById("history");
+
+let ultimoEncontro = null;
+
+// Atualizar cronômetro
+function updateTimer() {
+  if (!ultimoEncontro) return;
+  let diff = Date.now() - ultimoEncontro;
+  let s = Math.floor(diff / 1000) % 60;
+  let m = Math.floor(diff / 60000) % 60;
+  let h = Math.floor(diff / 3600000) % 24;
+  let d = Math.floor(diff / 86400000);
+  timerEl.textContent = `${d}d ${h}h ${m}m ${s}s`;
+}
+
+// Escutar alterações da sala
+salaRef.on("value", snapshot => {
+  let data = snapshot.val();
+  if (data) {
+    ultimoEncontro = data.ultimo;
+    renderHistory(data.historico || []);
+  }
+});
+
+// Botão reset
+btn.onclick = () => {
+  let agora = Date.now();
+  salaRef.child("ultimo").set(agora);
+  salaRef.child("historico").push(agora);
+};
+
+// Mostrar histórico
+function renderHistory(lista) {
+  historyEl.innerHTML = "";
+  for (let key in lista) {
+    let date = new Date(lista[key]);
+    let li = document.createElement("li");
+    li.textContent = date.toLocaleString();
+    historyEl.prepend(li); // mais recente em cima
+  }
+}
+
+// Atualizar timer a cada segundo
+setInterval(updateTimer, 1000);
